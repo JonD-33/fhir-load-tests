@@ -1,0 +1,67 @@
+name: FHIR load tests
+
+# On every push and pull request: the smoke test, then the 3-minute load test.
+# Stress and spike tests take longer, so they run only when started by hand
+# from the Actions tab ("Run workflow"), where you pick which test to run.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Which test to run
+        type: choice
+        options: [smoke, load, stress, spike]
+        default: stress
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    # A fresh, private HAPI FHIR server for this run only. Nothing is sent to
+    # any shared or public server.
+    services:
+      hapi:
+        image: hapiproject/hapi:v9.0.0-1
+        ports:
+          - 8080:8080
+    env:
+      BASE_URL: http://localhost:8080/fhir
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for the FHIR server to start
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf "$BASE_URL/metadata" > /dev/null && echo "server ready" && exit 0
+            sleep 5
+          done
+          echo "FHIR server did not start" && exit 1
+
+      - name: Pick the tests to run
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tests=${{ inputs.test }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tests=smoke load" >> "$GITHUB_OUTPUT"
+          fi
+
+      # k6 runs in its official Docker image, the same way as on your own machine.
+      # If a threshold is broken, k6 exits non-zero and this step (and the build) fails.
+      - name: Run k6
+        run: |
+          mkdir -p reports
+          for t in ${{ steps.pick.outputs.tests }}; do
+            echo "::group::$t test"
+            docker run --rm --network host --user "$(id -u):$(id -g)" \
+              -v "$PWD":/scripts -w /scripts \
+              -e BASE_URL="$BASE_URL" \
+              grafana/k6:1.3.0 run --summary-export="reports/$t-summary.json" "tests/$t.js"
+            echo "::endgroup::"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-summaries
+          path: reports/

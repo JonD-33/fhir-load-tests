@@ -1,0 +1,25 @@
+# A local FHIR server to load test, plus k6 itself, so all you need is Docker Desktop.
+#
+#   docker compose up -d hapi                       start the server, wait about a minute
+#   docker compose run --rm k6 run tests/smoke.js   run a test (inside Docker)
+#   docker compose down                             stop it and throw away all test data
+#
+# Inside Docker the k6 container reaches the server as http://hapi:8080/fhir.
+# From your own machine it's http://localhost:8080/fhir.
+services:
+  hapi:
+    image: hapiproject/hapi:v9.0.0-1
+    ports:
+      - "8080:8080"
+
+  k6:
+    image: grafana/k6:1.3.0
+    profiles: ["tools"] # only starts when you "docker compose run" it
+    working_dir: /scripts
+    user: root # lets k6 save summary files into your project folder on any OS
+    volumes:
+      - ./:/scripts
+    environment:
+      BASE_URL: http://hapi:8080/fhir
+    depends_on:
+      - hapi
