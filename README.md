@@ -79,6 +79,13 @@ Before the visits start, `setup()` creates a small pool of synthetic patients (2
 smoke test, 20 for the others). Each step has its own name tag, so the results show
 response times for search, read and create separately.
 
+The smoke test also cleans up after itself, and checks that it worked:
+
+| Step | Request | Checks |
+|---|---|---|
+| Delete each Observation and Patient it made | `DELETE /{type}/{id}` | 200 or 204 |
+| Make sure the record is really gone | `GET /{type}/{id}` | 410 Gone or 404 Not Found |
+
 ## Project layout
 
 ```
@@ -151,8 +158,10 @@ docker compose run --rm k6 run --summary-export=reports/load-summary.json tests/
 - **Heavy tests are local only.** Load, stress and spike tests check the server address
   before they start and stop straight away unless it is `localhost` or the Docker `hapi`
   container. Thousands of requests at a free shared server would slow it down for everyone.
-- **The smoke test can visit a public server.** It sends 17 requests and deletes everything
-  it creates, so it's light enough for the public HAPI test server:
+- **The smoke test can visit a public server.** It sends 22 requests and deletes everything
+  it creates, so it's light enough for the public HAPI test server. After each delete it
+  reads the record again and checks the server answers "gone" (410) or "not found" (404),
+  so a cleanup that silently failed would fail the test instead of leaving data behind:
 
   ```powershell
   k6 run -e BASE_URL=https://hapi.fhir.org/baseR4 tests/smoke.js

@@ -5,7 +5,8 @@
 // test would only tell you the same thing more slowly.
 //
 // This is the only test light enough for a shared public server, so it also
-// cleans up after itself: it deletes every Observation and Patient it made.
+// cleans up after itself: it deletes every Observation and Patient it made,
+// then reads each one again to check it is really gone.
 
 import { capability, clinicVisit, remove, seedPatients } from '../lib/fhir.js';
 import { thresholds } from '../lib/config.js';

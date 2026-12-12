@@ -13,6 +13,8 @@ under normal, rising and sudden traffic, and find where it starts to struggle.
 - `Patient` read by id (`GET /Patient/{id}`)
 - `Observation` create: heart rate, LOINC 8867-4 (`POST /Observation`)
 - `CapabilityStatement` (`/metadata`) as a pre-check in the smoke test
+- Smoke test cleanup: `DELETE` of every Observation and Patient it created, then a read
+  of each one, which must answer 410 Gone or 404 Not Found
 - Response time, error rate and check pass rate per request type
 
 **Out of scope**
@@ -44,6 +46,9 @@ under normal, rising and sudden traffic, and find where it starts to struggle.
   identifier and a per-run family name.
 - Safety: load, stress and spike scripts abort before sending any request unless the target
   is a local server.
+- Cleanup: the smoke test checks that every delete was accepted and that each deleted record
+  is really gone, because it is the one test allowed on a shared public server and must not
+  leave data behind. These checks count toward its `checks > 99%` threshold.
 
 ## 4. Environment
 
